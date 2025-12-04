@@ -165,23 +165,25 @@ def plot_latency_distributions():
         tests = [t for t in tests if t.get("access") == "r"]
         def sort_key(t):
             name = t["test_name"]
+            n = name.replace(".T", "")
+            trans = 1 if ".T" in name else 0  # non-transposed first
             bpe = t.get("bytes_per_elem") or 4
             if name.startswith("strided"):
-                m = re.match(r"strided\((\d+),\s*(\d+)\)", name)
+                m = re.match(r"strided\((\d+),\s*(\d+)\)", n)
                 if m:
-                    return ("strided", -bpe, int(m.group(1)), int(m.group(2)))
+                    return ("strided", trans, -bpe, int(m.group(1)), int(m.group(2)))
             if name.startswith("tiled"):
-                m = re.match(r"tiled\((\d+),\s*(\d+)\)", name)
+                m = re.match(r"tiled\((\d+),\s*(\d+)\)", n)
                 if m:
-                    return ("tiled", -bpe, int(m.group(1)))
+                    return ("tiled", trans, -bpe, int(m.group(1)))
             if name.startswith("swizzled"):
-                m = re.match(r"swizzled\((\d+)\)", name)
+                m = re.match(r"swizzled\((\d+)\)", n)
                 if m:
-                    return ("swizzled", -bpe, int(m.group(1)))
+                    return ("swizzled", trans, -bpe, int(m.group(1)))
             if name.startswith("random"):
-                m = re.match(r"random\((\d+)\)", name)
+                m = re.match(r"random\((\d+)\)", n)
                 if m:
-                    return ("random", -bpe, int(m.group(1)))
+                    return ("random", trans, -bpe, int(m.group(1)))
             return (name, -bpe, 0)
 
         tests = sorted(tests, key=sort_key)
@@ -192,13 +194,13 @@ def plot_latency_distributions():
 
         # Fixed x-range and bins per design
         x_min = 0
-        x_max = 30 if design in ("multicore", "filter & align") else 60
-        step = 3 if design in ("multicore", "filter & align") else 6
+        x_max = 60 # 30 if design in ("multicore", "filter & align") else 60
+        step = 6 # if design in ("multicore", "filter & align") else 6
         bins = list(range(x_min, x_max + step, step))
 
         cols = 10
         rows = math.ceil(len(tests) / cols)
-        plt.figure(figsize=(cols * 1.5, rows * 1.25))
+        plt.figure(figsize=(cols * 1.3, rows * 1.25))
         for idx, test in enumerate(tests):
             ax = plt.subplot(rows, cols, idx + 1)
             if test["test_name"] == "empty":
@@ -213,8 +215,11 @@ def plot_latency_distributions():
                 latencies,
                 bins=bins,
                 color=color,
-                edgecolor="white",
-                linewidth=0.2,
+                edgecolor=(0, 0, 0, 0.5),
+                linewidth=0.3,
+                hatch=("...." if ".T" in test["test_name"] else ""),
+                # edgecolor="white",
+                # linewidth=0.2,
                 histtype="bar",
                 align="mid",
             )
@@ -402,7 +407,7 @@ def plot_throughput():
                     continue
                 x = list(range(len(test_names)))
                 width = 0.12
-                plt.figure(figsize=(max(8, len(test_names) * 0.6), 4))
+                plt.figure(figsize=(max(8, len(test_names) * 0.6), 5.5))
 
                 total_bytes = 4096 * 16 * bpe
 
@@ -518,7 +523,7 @@ def plot_multicore_progress():
         if not path.exists():
             continue
         per_core = parse_out_finish_times(path)
-        plt.figure(figsize=(8, 5))
+        plt.figure(figsize=(6, 3))
         # one line per core
         for core in sorted(per_core.keys()):
             times = per_core[core]
